@@ -118,6 +118,7 @@ svg.i{width:1.4em;height:1.4em;vertical-align:-.35em;flex:none}.e{color:var(--em
 .now{display:inline-block;background:var(--pink);color:#fff;border-radius:8px;padding:2px 8px;font-size:15px;vertical-align:4px}
 .sc{display:flex;gap:6px 16px;flex-wrap:wrap}
 .sl{display:inline-flex;align-items:center;gap:1px}
+.daily{margin:-4px 0 14px}.daily .small{display:block}.daily .bub{font-size:20px;font-weight:900;padding:8px 16px;margin-top:4px;background:var(--panel);box-shadow:4px 4px 0 var(--line)}
 .bub{display:inline-block;background:var(--soft);border:2px solid var(--line);border-radius:14px 14px 14px 2px;padding:4px 12px;margin-top:8px;font-size:15px}
 .act{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .plus{font-size:40px;color:var(--ink)}
@@ -324,6 +325,17 @@ const WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Sams
 const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const ICONS={hand:'Hand',pencil:'Stift',cool:'Cool-Smiley',heart:'Herz',clock:'Uhr',book:'Buch'};
 const LEVELS=[[0,'Rookie'],[60,'Starter'],[150,'Durchstarter'],[300,'Profi'],[500,'Champion'],[800,'Legende'],[1200,'Mega-Legende']];
+// Satz des Tages: 40 Sätze, einer je Schultag. Er hängt nur vom Datum ab, darum sehen beide Kinder am selben Tag denselben Satz.
+const DAILY=['Fehler gehören zum Lernen.','Du kannst mehr, als du denkst.','Kleine Schritte bringen dich weit.','Frag nach, wenn du etwas nicht verstehst.','Ruhe ist auch eine Stärke.',
+ 'Jeder Profi hat mal angefangen.','Heute ist ein neuer Start.','Erst zuhören, dann loslegen.','Atme tief durch. Dann geht es weiter.','Dranbleiben lohnt sich.',
+ 'Schwierig heißt nicht unmöglich.','Du darfst stolz auf dich sein.','Eine kurze Pause im Kopf hilft beim Neustart.','Wer übt, wird besser.','Melde dich und zeig, was du weißt.',
+ 'Gute Laune steckt an.','Ein freundliches Wort macht den Tag besser.','Konzentration ist wie ein Muskel. Trainier sie.','Noch nicht geschafft heißt: bald geschafft.','Du entscheidest, wie du reagierst.',
+ 'Mut heißt: Es trotzdem versuchen.','Hilf jemandem. Das macht auch dich stark.','Ein Schritt nach dem anderen.','Gib heute dein Bestes. Das reicht.','Ärger geht vorbei. Du bleibst cool.',
+ 'Fang einfach an. Der Rest kommt.','Lernen ist dein Level up im echten Leben.','Du bist ein wichtiger Teil der Klasse.','Gute Fragen zeigen, dass du mitdenkst.','Langsam und richtig ist besser als schnell und falsch.',
+ 'Heute sammelst du Sterne für dich.','Zeig heute, was in dir steckt.','Auch Champions brauchen Training.','Bleib bei dir und mach dein Ding.','Ein Lächeln kostet nichts.',
+ 'Was du heute lernst, hilft dir morgen.','Du schaffst das Schritt für Schritt.','Vertrau dir. Du hast schon viel geschafft.','Erst denken, dann sagen.','Mach heute jemandem eine Freude.'];
+// Schultage seit 1970 (Montag bis Freitag), damit nach 8 Wochen der gleiche Satz wiederkommt
+const daily=k=>{const [y,m,d]=k.split('-').map(Number),n=Date.UTC(y,m-1,d)/864e5+3;return DAILY[(Math.floor(n/7)*5+Math.min(n%7,4))%DAILY.length]};
 const PRAISE=['Super gemeldet!','Stark drangeblieben!','Cool geblieben!','Gute Idee eingebracht!','Toll geholfen!','Nächste Stunde schaffst du das!'];
 const RATE=['Noch nicht','Gut','Stark!'];
 // Treffer: die Selbsteinschätzung liegt in jedem Bereich höchstens 1 Punkt neben der Lehrkraft
@@ -490,7 +502,7 @@ ${S.hit!==false?`<li>${ic('f2')} Schätz dich vor der PIN selbst ein. Liegst du 
 <li>${ic('f1')} Jede Stunde ist eine neue Chance.</li></ul></section>`;
 function vToday(){
  const k=today(),st=dayStats(k),d=new Date();
- const m=msNow(),head=`<h2 class="dh">${fmtL(k)}</h2>`+(m?`<section class="panel msn${m.done?' ok':''}"><h3>${ic('medal','i')} Wochen-Mission</h3><p class="mtx">${esc(m.txt)}</p><p class="small">${m.done?'Geschafft! Super gemacht.':'Belohnung: '+esc(msRw(m,true))}</p></section>`:'');
+ const m=msNow(),head=`<h2 class="dh">${fmtL(k)}</h2>`+(st.L.length?`<p class="daily"><span class="small">Dein Satz für heute</span><span class="bub">${esc(daily(k))}</span></p>`:'')+(m?`<section class="panel msn${m.done?' ok':''}"><h3>${ic('medal','i')} Wochen-Mission</h3><p class="mtx">${esc(m.txt)}</p><p class="small">${m.done?'Geschafft! Super gemacht.':'Belohnung: '+esc(msRw(m,true))}</p></section>`:'');
  if(!st.L.length)return head+`<div class="panel empty"><h3>Heute keine Schule</h3><p>Schau dir deine Belohnungen und dein Sammelalbum an.</p></div>`+how();
  const leg=`<div class="leg panel"><b>Deine 3 Bereiche:</b>${S.areas.map(a=>`<span>${ic(a.i)} ${esc(a.n)}</span>`).join('')}</div>`;
  const nowM=d.getHours()*60+d.getMinutes(),tm=t=>{const [a,b]=String(t||'0:0').split(':').map(Number);return a*60+b};
