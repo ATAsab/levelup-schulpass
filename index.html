@@ -183,6 +183,8 @@ svg.i{width:1.4em;height:1.4em;vertical-align:-.35em;flex:none}.e{color:var(--em
 .sm{color:var(--blue)}
 .sc+.sc{margin-top:4px}
 .hitb{color:var(--blue);text-align:right}
+.xbr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;width:fit-content;max-width:100%;margin-top:8px;padding:2px 4px 2px 12px;border:2px dashed var(--line);border-radius:12px;background:color-mix(in srgb,var(--gold) 22%,var(--panel))}
+.xbr b{font-size:15px}.xbr .small{margin:0;font-weight:900}.xbr .btn{min-height:36px;padding:2px 12px;margin:4px 0;font-size:15px}
 .mesays{display:inline-block;margin-left:6px;padding:0 10px;border:2px solid var(--blue);border-radius:12px;font-size:14px;color:var(--blue)}
 .asec label.chk{display:flex;gap:10px;align-items:flex-start}
 .chk input{width:22px;height:22px;flex:none;margin:2px 0 0}
@@ -274,7 +276,8 @@ input,select,textarea{min-height:44px;font-size:16px;font-weight:700;border:2px 
 .arow{display:grid;grid-template-columns:auto minmax(0,1.6fr) minmax(0,1fr);gap:8px;align-items:center;margin:8px 0}
 .arow svg.i{width:32px;height:32px}
 .wdt{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.tt{display:grid;grid-template-columns:34px minmax(0,1fr) 84px;gap:6px 8px;align-items:center}
+.tt{display:grid;grid-template-columns:34px minmax(0,1fr) 72px 76px;gap:6px 8px;align-items:center}
+.tt input[type=checkbox]{width:26px;height:26px;min-height:0;justify-self:center;margin:0}
 .tz{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr);gap:6px 8px;align-items:center}
 .tn{font-size:24px;text-align:center}
 .rwr{display:grid;grid-template-columns:minmax(0,1fr) 84px 48px;gap:8px;margin:8px 0}
@@ -420,18 +423,25 @@ const readPlan=t=>{let o=null;try{o=JSON.parse(dec(t))}catch(_){return null}
  const tm=x=>typeof x==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x),plan={};
  if(!o||!Array.isArray(o.periods)||![8,PERIODS.length].includes(o.periods.length)||!o.periods.every(q=>Array.isArray(q)&&tm(q[0])&&tm(q[1]))||!o.plan)return null;
  for(let w=1;w<=5;w++){const d=o.plan[w];if(!Array.isArray(d)||d.length!==o.periods.length||!d.every(x=>x&&typeof x.s==='string'&&typeof x.t==='string'))return null;
-  plan[w]=d.map(x=>({s:x.s.trim().slice(0,24),t:x.t.trim().slice(0,6)}))}
+  plan[w]=d.map(x=>({s:x.s.trim().slice(0,24),t:x.t.trim().slice(0,6),...(x.f===true?{f:true}:{})}))}
  return fitPeriods({periods:o.periods.map(q=>[q[0],q[1]]),plan})};
 const copyCode=(code,o,m,ok)=>{o.hidden=false;o.value=code;o.select();
  try{navigator.clipboard.writeText(code).then(()=>m(ok),()=>m('Kopiere den markierten Code von Hand.'))}catch(_){m('Kopiere den markierten Code von Hand.')}};
 const who=()=>{const n=(S.name||'').trim();return n?(/[sßxz]$/i.test(n)?n+'’':n+'s')+' Schulpass':'Dein Schulpass'};
 
 function dayList(k){const d=S.days[k],pl=d?d.pl:planOf(S,parseD(k).getDay());return pl.map(x=>{const r=d&&d.lessons[x.p]||null;return {p:x.p,s:r&&r.s||x.s,t:r&&r.t||x.t,r}})}
-function dayStats(k){const d=S.days[k],L=dayList(k),act=L.filter(l=>!(l.r&&l.r.x)),n=act.length,max=n*6,pct=d?d.goal:S.goal,st=sum(act.map(l=>l.r?sum(l.r.sc):0)),rated=act.filter(l=>l.r).length;
- if(d&&!d.rv){const goal=Math.ceil(max*pct/100);return {L,max,goal,pct,stars:st,rated,left:0,reached:max>0&&rated>0&&st>=goal}}
+const dayOf=k=>S.days[k]||(S.days[k]={goal:S.goal,pl:planOf(S,parseD(k).getDay()),lessons:{},rv:2});
+// Extra-Sterne der Förderung: days[k].xb = {Stunde: 0..2}. null = noch nicht vergeben, ungültige Werte auch.
+const xbv=(d,p)=>{const v=d&&d.xb&&d.xb[p];return [0,1,2].includes(v)?v:null};
+// Förderstunde laut aktuellem Plan, nicht laut Tagesplan: ein neues Häkchen gilt sofort.
+const fz=(k,p)=>!!((S.plan[parseD(k).getDay()]||[])[p-1]||{}).f;
+function dayStats(k){const d=S.days[k],L=dayList(k),act=L.filter(l=>!(l.r&&l.r.x)),n=act.length,max=n*6,pct=d?d.goal:S.goal,rated=act.filter(l=>l.r).length;
+ // Extra-Sterne (xs) zählen zu den Sternen des Tages, das Ziel bleibt gleich. xn: Stunden mit Extra-Sternen.
+ const xv=act.map(l=>xbv(d,l.p)).filter(v=>v!==null),xs=sum(xv),xn=xv.length,st=sum(act.map(l=>l.r?sum(l.r.sc):0))+xs;
+ if(d&&!d.rv){const goal=Math.ceil(max*pct/100);return {L,max,goal,pct,stars:st,rated,left:0,xs,xn,reached:max>0&&rated>0&&st>=goal}}
  // Regel 2: Ziel aus den bewerteten Stunden, mindestens aus der Hälfte der geplanten. ck = Keks schon sicher.
  const need=Math.ceil(n/2),goal=Math.ceil(Math.max(rated,need)*6*pct/100),left=Math.max(0,need-rated);
- return {L,max,goal,pct,stars:st,rated,left,reached:!!d&&(d.ck===true||n>0&&!left&&st>=goal)}}
+ return {L,max,goal,pct,stars:st,rated,left,xs,xn,reached:!!d&&(d.ck===true||n>0&&!left&&st>=goal)}}
 // Heutiger Tag aus einer Version vor Regel 2: ab heute Regel 2, ein schon verdienter Keks bleibt.
 function rule2(){const k=today(),d=S.days[k];if(d&&!d.rv){if(dayStats(k).reached)d.ck=true;d.rv=2}}
 // Rote Karten: [{ts}]. Fehlt bei alten Daten.
@@ -445,7 +455,7 @@ function calc(){
  let prev=null,aft=0;const wk={};
  for(const k of Object.keys(S.days).sort()){
   const st=dayStats(k);let bonus=0,cand=0,last='';
-  for(const l of st.L){if(!l.r||l.r.x)continue;const t=sum(l.r.sc),cb=prev!==null&&prev<=2&&t>=4,lk=k+' '+((S.periods[l.p-1]||[])[0]||'');c.rated++;if(l.r.hb)bonus++;if(cb){cand++;bonus+=2;c.candies.push(k)}if(t===6)c.full++;prev=t;last=lk;if(lk>T)aft+=t+(l.r.hb?1:0)+(cb?2:0)}
+  for(const l of st.L){if(l.r&&l.r.x)continue;const lk=k+' '+((S.periods[l.p-1]||[])[0]||'');if(lk>T)aft+=xbv(S.days[k],l.p)|0;if(!l.r)continue;const t=sum(l.r.sc),cb=prev!==null&&prev<=2&&t>=4;c.rated++;if(l.r.hb)bonus++;if(cb){cand++;bonus+=2;c.candies.push(k)}if(t===6)c.full++;prev=t;last=lk;if(lk>T)aft+=t+(l.r.hb?1:0)+(cb?2:0)}
   if(st.reached){bonus+=5;c.cookies.push(k);if(last>T)aft+=5}  // ponytail: Tagesziel-Bonus zählt zur Zeit der letzten bewerteten Stunde
   const earn=st.stars+bonus;c.total+=earn;c.per[k]={...st,earn,bonus,cand};
   if(st.rated){const m=monday(k);(wk[m]=wk[m]||[]).push(st.reached)}
@@ -498,6 +508,7 @@ const how=()=>`<section class="how panel"><h3>So sammelst du</h3><ul>
 <li>${ic('candy')} Nach einer schweren Stunde holst du 4 Sterne oder mehr: Comeback! Du bekommst ein Bonbon und 2 Bonus-Sterne.</li>
 <li>${ic('medal')} Mit Keksen und Bonbons kaufst du im Figuren-Shop Sachen für deine Figur. Sterne sind für echte Belohnungen.</li>
 ${S.hit!==false?`<li>${ic('f2')} Schätz dich vor der PIN selbst ein. Liegst du in jedem Bereich höchstens 1 Stern daneben, gibt es 1 Bonus-Stern.</li>`:''}
+${Object.values(S.plan).some(d=>Array.isArray(d)&&d.some(x=>x&&x.f))?`<li>${ic('star','i st')} In Stunden mit Extra-Sternen gibt es bis zu 2 Extra-Sterne für deine Mühe. Sie zählen auch für das Tagesziel.</li>`:''}
 <li>${ic('redcard')} Bei einer roten Karte in der Schule verfallen alle Sterne. Dein Level, deine Kekse und Bonbons bleiben.</li>
 <li>${ic('f1')} Jede Stunde ist eine neue Chance.</li></ul></section>`;
 function vToday(){
@@ -510,10 +521,11 @@ function vToday(){
  const rows=st.L.map(l=>{const r=l.r,x=r&&r.x,per=S.periods[l.p-1]||['',''],tot=r&&!x?sum(r.sc):0,now=per[0]&&per[1]&&tm(per[0])<=nowM&&nowM<tm(per[1]);
   const row=(v,c)=>S.areas.map((a,j)=>`<span class="sl" title="${esc(a.n)}">${ic(a.i)}${[0,1].map(n=>ic('star','i '+(v&&v[j]>n?c:'e'))).join('')}</span>`).join(''),sc=r&&!x?r.sc:null,me=sc&&r.self;
   const slots=me?`<div class="sc"><span class="scl">Lehrkraft</span>${row(sc,'st')}</div><div class="sc"><span class="scl">Du</span>${row(me,'sm')}</div>`:`<div class="sc">${row(sc,'st')}</div>`;
+  const xv=xbv(S.days[k],l.p),xrow=x||!fz(k,l.p)?'':`<div class="xbr"><b>Extra-Sterne</b><span class="sl">${[0,1].map(n=>ic('star','i '+(xv>n?'st':'e'))).join('')}</span>${xv===null?`<button class="btn blue" data-xb="${l.p}">Extra-Sterne holen</button>`:`<span class="small">+${xv}</span><button class="lnk" data-xb="${l.p}">Ändern</button>`}</div>`;
   let msg='';if(r&&!x&&r.pr)msg=`<div class="bub">${esc(r.pr)}</div>`;else if(!r&&low){msg='<div class="bub">Neue Stunde, neue Chance!</div>';low=false}
   if(r&&!x)low=tot<=2;
   const act=x?`<span class="small">Fällt aus</span><button class="lnk" data-rate="${l.p}">Ändern</button>`:r?`<div class="plus bang">+${tot}</div>${r.hb?'<span class="small hitb">+1 gut eingeschätzt</span>':''}<button class="lnk" data-rate="${l.p}">Ändern</button>`:`<button class="btn pri" data-rate="${l.p}">Punkte holen</button>`;
-  return `<article class="les panel${r?' done':''}${x?' x':''}"><div class="pn bang">${l.p}</div><div><h3>${esc(l.s)} ${now?'<span class="now">jetzt</span>':''}</h3><p class="small">Lehrkraft: ${esc(l.t||'?')}${per[0]?`, ${per[0]} bis ${per[1]} Uhr`:''}</p>${slots}${msg}</div><div class="act">${act}</div></article>`}).join('');
+  return `<article class="les panel${r?' done':''}${x?' x':''}"><div class="pn bang">${l.p}</div><div><h3>${esc(l.s)} ${now?'<span class="now">jetzt</span>':''}</h3><p class="small">Lehrkraft: ${esc(l.t||'?')}${per[0]?`, ${per[0]} bis ${per[1]} Uhr`:''}</p>${slots}${xrow}${msg}</div><div class="act">${act}</div></article>`}).join('');
  return head+leg+`<div class="lessons">${rows}</div>`+how()}
 function vRewards(c){
  const cards=[...S.rewards].sort((a,b)=>a.p-b.p).map(r=>{const ok=c.balance>=r.p,pc=Math.max(0,Math.min(100,Math.round(c.balance/r.p*100))),need=r.p-c.balance,days=c.avg>0?Math.ceil(need/c.avg):0;
@@ -598,13 +610,22 @@ function rateForm(k,p,me){
  ${rateOpts(sc,self)}
  <b>Ein positiver Satz (freiwillig)</b><div class="chips">${PRAISE.map(t=>`<button class="chip" data-p="${esc(t)}" aria-pressed="${pr===t}">${esc(t)}</button>`).join('')}</div>
  <div class="mfoot stk"><button class="btn pri" id="rsave"${sc.includes(null)?' disabled':''}>Punkte vergeben</button><button class="btn" data-close>Abbrechen</button></div><p><button class="lnk" id="rx">Stunde fällt aus und zählt nicht</button></p>`);
- const store=o=>{const b=calc();if(!S.days[k])S.days[k]={goal:S.goal,pl:planOf(S,parseD(k).getDay()),lessons:{},rv:2};
-  S.days[k].lessons[p]={...o,s:$('#rs').value.trim()||l.s,t:$('#rt').value.trim()||l.t,ts:Date.now()};
+ const store=o=>{const b=calc();dayOf(k).lessons[p]={...o,s:$('#rs').value.trim()||l.s,t:$('#rt').value.trim()||l.t,ts:Date.now()};
   if(dayStats(k).reached)S.days[k].ck=true;
   save();const a=calc();close();render();if(!o.x)cheer(b,a,sum(o.sc),o.hb)};
  MB.onclick=e=>{const o=e.target.closest('.opt');if(o){pickOpt(o,sc);$('#rsave').disabled=sc.includes(null);return}
   const ch=e.target.closest('.chip');if(ch){pr=pr===ch.dataset.p?'':ch.dataset.p;for(const q of MB.querySelectorAll('.chip'))q.setAttribute('aria-pressed',String(q.dataset.p===pr));return}
   if(e.target.closest('#rsave')&&!sc.includes(null)){const hb=S.hit!==false&&hitOf(self,sc);store({sc:[...sc],pr,...(self?{self:[...self]}:{}),...(hb?{hb}:{})})}else if(e.target.closest('#rx'))store({x:true})}}
+// Extra-Sterne: 0, 1 oder 2 für die Mühe in der Förderung, unabhängig von den Punkten der Fachlehrkraft.
+function xbForm(k,p){
+ const l=dayList(k).find(x=>x.p===p);if(!l||l.r&&l.r.x)return;
+ const old=xbv(S.days[k],p),v=[old];
+ M(`<h2>Extra-Sterne für ${esc(S.name||'das Kind')}</h2><p class="small">${p}. Stunde: ${esc(l.s)}. Für die Mühe in der Förderung.</p><div class="rate"><div><b>${ic('star','i st')} Mühe in der Förderung</b><div class="opts" role="group" aria-label="Extra-Sterne">${[0,1,2].map(n=>`<button class="btn opt" data-a="0" data-n="${n}" aria-pressed="${old===n}">${ic('f'+n,'fc')}<span>${RATE[n]}</span><span class="small">${stars(n)}</span></button>`).join('')}</div></div></div>
+ <div class="mfoot stk"><button class="btn pri" id="xbsave"${old===null?' disabled':''}>Extra-Sterne vergeben</button><button class="btn" data-close>Abbrechen</button></div>`);
+ MB.onclick=e=>{const o=e.target.closest('.opt');if(o){pickOpt(o,v);$('#xbsave').disabled=false;return}
+  if(!e.target.closest('#xbsave')||v[0]===null)return;
+  const b=calc(),n=v[0],d=dayOf(k);d.xb={...(d.xb&&typeof d.xb==='object'?d.xb:{}),[p]:n};if(dayStats(k).reached)d.ck=true;
+  save();const a=calc();close();render();if(n>(old|0))cheer(b,a,6,false,'EXTRA!');else if(!n)cheer(b,a,0)}}
 function cheer(b,a,t,hit,w,pre){
  const lines=[...(pre||[])];
  if(a.total>b.total)lines.push('+'+stars(a.total-b.total));
@@ -632,9 +653,9 @@ function recommend(c){const t=today(),ds=Object.keys(c.per).filter(k=>k<t&&c.per
  const r=ds.filter(k=>c.per[k].reached).length;
  return r>=4?`Empfehlung: ${who1()} hat das Tagesziel an ${r} von 5 Tagen geschafft. Erhöhe die Stufe um 10 %.`:r<=1?`Empfehlung: ${who1()} hat das Tagesziel nur an ${r} von 5 Tagen geschafft. Senke die Stufe um 10 %. Dann kommen wieder Erfolge.`:`Empfehlung: ${who1()} hat das Tagesziel an ${r} von 5 Tagen geschafft. Lass die Stufe so.`}
 function weekRows(c){const g={};for(const [k,p] of Object.entries(c.per)){if(!p.rated)continue;(g[monday(k)]=g[monday(k)]||[]).push(p)}
- const ks=Object.keys(g).sort().reverse().slice(0,8);if(!ks.length)return `<tr><td colspan="${4+S.areas.length}">Noch keine Daten.</td></tr>`;
- return ks.map(m=>{const ps=g[m],ls=ps.flatMap(p=>p.L.filter(l=>l.r&&!l.r.x)),n=ls.length||1;
-  return `<tr><td>${fmt(m)}</td><td class="r">${ps.length}</td><td class="r">${ps.filter(p=>p.reached).length}</td><td class="r">${num(sum(ls.map(l=>sum(l.r.sc)))/n)}</td>${S.areas.map((_,j)=>`<td class="r">${num(sum(ls.map(l=>l.r.sc[j]))/n)}</td>`).join('')}</tr>`}).join('')}
+ const ks=Object.keys(g).sort().reverse().slice(0,8);if(!ks.length)return `<tr><td colspan="${5+S.areas.length}">Noch keine Daten.</td></tr>`;
+ return ks.map(m=>{const ps=g[m],ls=ps.flatMap(p=>p.L.filter(l=>l.r&&!l.r.x)),n=ls.length||1,xn=sum(ps.map(p=>p.xn));
+  return `<tr><td>${fmt(m)}</td><td class="r">${ps.length}</td><td class="r">${ps.filter(p=>p.reached).length}</td><td class="r">${num(sum(ls.map(l=>sum(l.r.sc)))/n)}</td>${S.areas.map((_,j)=>`<td class="r">${num(sum(ls.map(l=>l.r.sc[j]))/n)}</td>`).join('')}<td class="r">${xn?`${sum(ps.map(p=>p.xs))} von ${2*xn}`:''}</td></tr>`}).join('')}
 function selfRows(c){const g={};for(const [k,p] of Object.entries(c.per))for(const l of p.L)if(l.r&&!l.r.x&&l.r.self)(g[monday(k)]=g[monday(k)]||[]).push(l.r);
  const ks=Object.keys(g).sort().reverse().slice(0,8);if(!ks.length)return `<tr><td colspan="${3+S.areas.length}">Noch keine Daten.</td></tr>`;
  const sg=x=>{const v=Math.round(x*10)/10||0;return (v>0?'+':'')+num(v)};
@@ -666,9 +687,9 @@ function drawAdmin(){
  <section class="panel asec"><h2>Figuren-Shop</h2><label>Figuren-Shop ab<input type="date" data-f="shop" value="${esc(S.shop||'')}"></label><p>${shopOpen()?'Der Shop ist offen.':`Der Shop öffnet am ${fmt(S.shop)}`}${S.shop?' <button class="btn" id="shopx">Datum löschen</button>':''}</p><p class="small">Leer: Der Shop ist sofort offen. Vorher zeigt die App nur die Figur, die Farben, die Posen und die Figuren Kid und Abenteurer. Kekse und Bonbons zählen trotzdem.</p></section>
  </div><div class="acol">
  <section class="panel asec"><h2>Stundenplan</h2><div class="wdt">${[1,2,3,4,5].map(w=>`<button class="btn${w===aw?' blue':''}" data-aw="${w}" aria-label="${WDL[w]}">${WDL[w].slice(0,2)}</button>`).join('')}</div>
- <div class="tt"><span class="small">Std.</span><span class="small">Fach (${WDL[aw]})</span><span class="small">Kürzel</span>${S.plan[aw].map((x,i)=>`<span class="bang tn">${i+1}</span><input data-f="ps" data-i="${i}" value="${esc(x.s)}" aria-label="${i+1}. Stunde Fach" placeholder="frei" maxlength="24"><input data-f="pt" data-i="${i}" value="${esc(x.t)}" aria-label="${i+1}. Stunde Kürzel" maxlength="6">`).join('')}</div><p class="small">Ein leeres Fach bedeutet: keine Stunde. Ein Tag mit Punkten behält den alten Plan.</p><h3>Plan-Code für ein anderes Gerät</h3><p class="small">Der Code enthält nur Stundenplan und Stundenzeiten. Name, Bereiche, Belohnungen und Sterne bleiben auf jedem Gerät für sich.</p><button class="btn" id="pccopy">Plan-Code kopieren</button><textarea id="pcout" rows="2" readonly hidden aria-label="Plan-Code"></textarea><label>Plan-Code einfügen<textarea id="pcin" rows="2"></textarea></label><button class="btn" id="pcload">Plan laden</button><p id="pcmsg" class="small" role="status"></p></section>
+ <div class="tt"><span class="small">Std.</span><span class="small">Fach (${WDL[aw]})</span><span class="small">Kürzel</span><span class="small">Förderung</span>${S.plan[aw].map((x,i)=>`<span class="bang tn">${i+1}</span><input data-f="ps" data-i="${i}" value="${esc(x.s)}" aria-label="${i+1}. Stunde Fach" placeholder="frei" maxlength="24"><input data-f="pt" data-i="${i}" value="${esc(x.t)}" aria-label="${i+1}. Stunde Kürzel" maxlength="6"><input type="checkbox" data-f="pf" data-i="${i}"${x.f?' checked':''} aria-label="${i+1}. Stunde mit Förderung (Extra-Sterne)">`).join('')}</div><p class="small">Ein leeres Fach bedeutet: keine Stunde. Ein Tag mit Punkten behält den alten Plan.</p><p class="small">Förderung: In dieser Stunde gibt die Sonderpädagogin mit der Lehrkraft-PIN 0 bis 2 Extra-Sterne für die Mühe. Sie zählen für Kontostand, Level und Tagesziel, nicht für Comeback und volle Stunden. Das Häkchen gilt sofort und geht mit dem Plan-Code mit.</p><h3>Plan-Code für ein anderes Gerät</h3><p class="small">Der Code enthält nur Stundenplan und Stundenzeiten. Name, Bereiche, Belohnungen und Sterne bleiben auf jedem Gerät für sich.</p><button class="btn" id="pccopy">Plan-Code kopieren</button><textarea id="pcout" rows="2" readonly hidden aria-label="Plan-Code"></textarea><label>Plan-Code einfügen<textarea id="pcin" rows="2"></textarea></label><button class="btn" id="pcload">Plan laden</button><p id="pcmsg" class="small" role="status"></p></section>
  <section class="panel asec"><h2>Stundenzeiten</h2><div class="tz"><span class="small">Std.</span><span class="small">Beginn</span><span class="small">Ende</span>${S.periods.map((q,i)=>`<span class="bang tn">${i+1}</span><input type="time" data-f="pa" data-i="${i}" value="${q[0]}" aria-label="${i+1}. Stunde Beginn"><input type="time" data-f="pb" data-i="${i}" value="${q[1]}" aria-label="${i+1}. Stunde Ende">`).join('')}</div></section>
- <section class="panel asec"><h2>Auswertung</h2><p class="small">Für Förderplan, Elterngespräch und Kollegium.</p><div class="scroll"><table><thead><tr><th>Woche ab</th><th class="r">Tage</th><th class="r">Ziel</th><th class="r">Ø Stunde</th>${S.areas.map(a=>`<th class="r">${esc(a.n)}</th>`).join('')}</tr></thead><tbody>${weekRows(c)}</tbody></table></div><p class="small">Ziel: Tage mit Tagesziel. Ø Stunde: von 6 Sternen. Bereiche: von 2 Sternen.</p>
+ <section class="panel asec"><h2>Auswertung</h2><p class="small">Für Förderplan, Elterngespräch und Kollegium.</p><div class="scroll"><table><thead><tr><th>Woche ab</th><th class="r">Tage</th><th class="r">Ziel</th><th class="r">Ø Stunde</th>${S.areas.map(a=>`<th class="r">${esc(a.n)}</th>`).join('')}<th class="r">Extra-Sterne</th></tr></thead><tbody>${weekRows(c)}</tbody></table></div><p class="small">Ziel: Tage mit Tagesziel. Ø Stunde: von 6 Sternen. Bereiche: von 2 Sternen. Extra-Sterne: aus der Förderung, vergeben von möglichen. Ø Stunde und Bereiche ohne Extra-Sterne.</p>
  <h3>Selbsteinschätzung</h3><div class="scroll"><table id="selftab"><thead><tr><th>Woche ab</th><th class="r">Stunden</th><th class="r">Treffer</th>${S.areas.map(a=>`<th class="r">${esc(a.n)}</th>`).join('')}</tr></thead><tbody>${selfRows(c)}</tbody></table></div><p class="small">Stunden: mit Selbsteinschätzung. Treffer: in allen 3 Bereichen höchstens 1 Punkt daneben. Bereiche: Ø Abstand / Tendenz. Plus: Die Einschätzung ist höher als die der Lehrkraft. Minus: niedriger.</p>${S.spent.some(x=>!x.fig)?`<p class="small">Eingelöst: ${S.spent.filter(x=>!x.fig).map(x=>esc(x.n)+' ('+fmt(x.k)+')').join(', ')}</p>`:''}</section>
  <section class="panel asec"><h2>Sicherung und Gerätewechsel</h2><p>Die Daten liegen nur auf diesem Gerät. Kopiere den Code jede Woche. Speichere den Code zum Beispiel in einer Notiz.</p><p class="small">Letzte Sicherung: ${S.backup?fmt(S.backup):'noch keine'}</p><button class="btn blue" id="bcopy">Code kopieren</button><textarea id="bout" rows="3" readonly hidden aria-label="Sicherungscode"></textarea><label>Code von einem anderen Gerät einfügen<textarea id="bin" rows="3"></textarea></label><button class="btn" id="bload">Sicherung laden</button><p id="bmsg" class="small" role="status"></p></section>
  <section class="panel asec"><h2>QR-Karte</h2><p class="small">Der Code führt zur eigenen Adresse des Schulpasses.</p><label>Link zur Seite<input id="qlink" value="${esc(S.link&&S.link!==OLD_LINK?S.link:HOME)}" placeholder="https://..." autocomplete="off"></label><button class="btn" id="qgo">QR-Karte zeigen</button><div id="qcard"></div><button class="btn" id="qprintb">Druckblatt zeigen</button><div id="qprint"></div></section>
@@ -785,6 +806,7 @@ $('#admin').addEventListener('change',e=>{const t=e.target,f=t.dataset.f;if(!f)r
  else if(f==='shop')S.shop=/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';
  else if(f==='ps')S.plan[aw][i].s=v.trim();
  else if(f==='pt')S.plan[aw][i].t=v.trim();
+ else if(f==='pf'){const x={...S.plan[aw][i]};if(t.checked)x.f=true;else delete x.f;S.plan[aw][i]=x}
  else if(f==='pa')S.periods[i][0]=v;
  else if(f==='pb')S.periods[i][1]=v;
  else if(f==='rn'){const r=S.rewards.find(x=>x.id===t.dataset.id);if(r)r.n=v.trim()||r.n}
@@ -820,7 +842,8 @@ $('#admin').addEventListener('click',e=>{const t=e.target;
  if(t.closest('#wipe')){ask('Alle Punkte löschen?','Alle Sterne, Kekse, Bonbons und eingelösten Belohnungen werden gelöscht. Das kann man nicht rückgängig machen.','Alles löschen',()=>{S.days={};S.spent=[];S.red=[];S.ms=[];S.demo=false;save();render();drawAdmin()});return}});
 
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){tab=b.dataset.t;render()}});
-$('#view').addEventListener('click',e=>{const r=e.target.closest('[data-rate]');if(r){const p=+r.dataset.rate,l=dayList(today()).find(x=>x.p===p);if(l&&!l.r)selfForm(today(),p);else pin('Lehrkraft',[S.pinT,S.pinA],()=>rateForm(today(),p));return}
+$('#view').addEventListener('click',e=>{const xb=e.target.closest('[data-xb]');if(xb){const p=+xb.dataset.xb;pin('Lehrkraft',[S.pinT,S.pinA],()=>xbForm(today(),p));return}
+ const r=e.target.closest('[data-rate]');if(r){const p=+r.dataset.rate,l=dayList(today()).find(x=>x.p===p);if(l&&!l.r)selfForm(today(),p);else pin('Lehrkraft',[S.pinT,S.pinA],()=>rateForm(today(),p));return}
  const b=e.target.closest('[data-buy]');if(b){redeem(b.dataset.buy);return}
  const w=e.target.closest('[data-w]');if(w&&!w.disabled){wOff=Math.min(0,wOff+(+w.dataset.w));render();return}
  const sw=e.target.closest('.swb');if(sw){const d=sw.dataset;if(d.sk!=null)S.av.skin=+d.sk;else if(d.sh!=null)S.av.shirt=+d.sh;else if(d.cp!=null)S.av.cap=+d.cp;save();render();return}
